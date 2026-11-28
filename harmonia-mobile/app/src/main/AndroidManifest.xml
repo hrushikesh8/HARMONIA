@@ -32,6 +32,12 @@
             </intent-filter>
         </activity>
 
+        <!-- Cover art for the lock screen / notification (read by our own media session). -->
+        <provider
+            android:name=".data.local.ArtworkContentProvider"
+            android:authorities="org.harmonia.player.artwork"
+            android:exported="false" />
+
         <service
             android:name=".service.HarmoniaPlaybackService"
             android:foregroundServiceType="mediaPlayback"

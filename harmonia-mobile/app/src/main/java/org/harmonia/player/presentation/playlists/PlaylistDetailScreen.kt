@@ -469,11 +469,8 @@ fun PlaylistDetailScreen(
  * Cover artwork for a playlist: its own cover if set, otherwise up to four different album
  * covers from its songs (shown as a 2x2 collage when there are four).
  */
-internal fun collageArtwork(playlistArtwork: String?, items: List<PlaylistItem>): List<String> {
-    if (playlistArtwork != null) return listOf(playlistArtwork)
-    val distinct = items.mapNotNull { it.track?.artworkHash }.distinct()
-    return if (distinct.size >= 4) distinct.take(4) else distinct.take(1)
-}
+internal fun collageArtwork(playlistArtwork: String?, items: List<PlaylistItem>): List<String> =
+    org.harmonia.player.presentation.components.playlistCoverHashes(playlistArtwork, items)
 
 /** "48 min", "1 hr 12 min", or "57 sec" for very short playlists. */
 internal fun formatPlaylistDuration(totalSeconds: Double): String {

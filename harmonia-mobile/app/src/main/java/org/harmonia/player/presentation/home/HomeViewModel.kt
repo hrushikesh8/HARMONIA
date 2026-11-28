@@ -1,5 +1,6 @@
 package org.harmonia.player.presentation.home
 
+import org.harmonia.player.presentation.components.observeCovers
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.SharingStarted
@@ -29,6 +30,8 @@ data class HomeUiState(
     val albums: List<Album> = emptyList(),
     val artists: List<Artist> = emptyList(),
     val playlists: List<Playlist> = emptyList(),
+    /** Cover(s) per playlist id (single cover or 4-song collage). */
+    val playlistCovers: Map<String, List<String>> = emptyMap(),
     val totalTrackCount: Int = 0,
     val resumeTrack: Track? = null,
     val playbackState: PlaybackState? = null,
@@ -68,8 +71,11 @@ class HomeViewModel(
         HomeCatalog(tracks, albums, artists)
     }
 
+    private val playlistsFlow = playlistRepository.observeAllPlaylists()
+    private val playlistCoversFlow = playlistRepository.observeCovers(playlistsFlow)
+
     private val activityFlow = combine(
-        playlistRepository.observeAllPlaylists(),
+        playlistsFlow,
         listeningEventRepository.observeRecentEvents(30),
         playbackStateRepository.observePlaybackState(),
         listeningEventRepository.observeTrackPlayStats(recentSince = openedAt - TOP_WINDOW_MS)
@@ -79,8 +85,9 @@ class HomeViewModel(
 
     val uiState: StateFlow<HomeUiState> = combine(
         catalogFlow,
-        activityFlow
-    ) { catalog, activity ->
+        activityFlow,
+        playlistCoversFlow
+    ) { catalog, activity, playlistCovers ->
         val trackMap = catalog.tracks.associateBy { it.id }
 
         // Factual recently played from listening event history
@@ -104,6 +111,7 @@ class HomeViewModel(
             albums = catalog.albums,
             artists = catalog.artists,
             playlists = activity.playlists,
+            playlistCovers = playlistCovers,
             totalTrackCount = catalog.tracks.size,
             resumeTrack = resumeTrack,
             playbackState = activity.playbackState,

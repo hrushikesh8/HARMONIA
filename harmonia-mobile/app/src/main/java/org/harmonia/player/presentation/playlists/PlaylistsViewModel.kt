@@ -1,5 +1,6 @@
 package org.harmonia.player.presentation.playlists
 
+import org.harmonia.player.presentation.components.observeCovers
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.SharingStarted
@@ -17,29 +18,20 @@ import org.harmonia.player.domain.repository.PlaylistRepository
 data class PlaylistsUiState(
     val playlists: List<Playlist> = emptyList(),
     val isLoading: Boolean = false,
-    /** Cover per playlist id: the playlist's own art, else its first song's art. */
-    val covers: Map<String, String?> = emptyMap()
+    /** Cover(s) per playlist id: its own art, or a 4-song collage; see playlistCoverHashes. */
+    val covers: Map<String, List<String>> = emptyMap()
 )
 
 class PlaylistsViewModel(
     private val playlistRepository: PlaylistRepository = ServiceLocator.getPlaylistRepository()
 ) : ViewModel() {
 
-    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
-    val uiState: StateFlow<PlaylistsUiState> = playlistRepository.observeAllPlaylists()
-        .flatMapLatest { list ->
-            if (list.isEmpty()) {
-                flowOf(PlaylistsUiState(playlists = list, isLoading = false))
-            } else {
-                combine(list.map { playlist ->
-                    playlistRepository.observePlaylistItems(playlist.id).map { items ->
-                        playlist.id to (playlist.artworkHash ?: items.firstNotNullOfOrNull { item ->
-                            item.track?.artworkHash ?: item.track?.localFile?.fileHash
-                        })
-                    }
-                }) { covers -> PlaylistsUiState(playlists = list, isLoading = false, covers = covers.toMap()) }
-            }
-        }
+    private val playlistsFlow = playlistRepository.observeAllPlaylists()
+
+    val uiState: StateFlow<PlaylistsUiState> = combine(
+        playlistsFlow,
+        playlistRepository.observeCovers(playlistsFlow)
+    ) { list, covers -> PlaylistsUiState(playlists = list, isLoading = false, covers = covers) }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),

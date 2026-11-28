@@ -569,9 +569,10 @@ class MediaItemTreeResolver(
         }
 
         val fileUri = try { Uri.parse(rawUri) } catch (e: Exception) { null }
-        val artworkUri = track.artworkHash?.let {
-            try { Uri.parse("content://org.harmonia.player.artwork/$it") } catch (e: Exception) { null }
-        }
+        // Same fallback as the app's own covers: songs without their own art hash use the file's.
+        val artworkUri = org.harmonia.player.data.local.ArtworkContentProvider.uriFor(
+            track.artworkHash ?: localFile.fileHash
+        )
 
         val builder = MediaItem.Builder()
             .setMediaId("$TRACK_PREFIX${track.id}")

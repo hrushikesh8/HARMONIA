@@ -37,6 +37,8 @@ object LocalFileSourceAdapter {
             .setAlbumTitle(track.albumTitle)
             .setDisplayTitle(track.title)
 
+        org.harmonia.player.data.local.ArtworkContentProvider.uriFor(track.artworkHash ?: fileToUse?.fileHash)
+            ?.let { metadataBuilder.setArtworkUri(it) }
         track.trackNumber?.let { metadataBuilder.setTrackNumber(it) }
         track.discNumber.let { metadataBuilder.setDiscNumber(it) }
 

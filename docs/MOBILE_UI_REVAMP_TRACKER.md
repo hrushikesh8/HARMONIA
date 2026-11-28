@@ -528,6 +528,24 @@ Build order chosen by Sagar: **4.1 → 4.4 → 4.5 → 4.2 → 4.3**, then the r
     readers. Shared component: `presentation/components/SongSwipeActions.kt`. Swiping is off while
     selecting songs. The Now Playing queue keeps its own swipe-to-remove.
 
+### Phone-test feedback, round 2
+- **No cover on the lock screen / notification:** every song told Android its cover was at
+  `content://org.harmonia.player.artwork/<hash>`, but nothing in the app answered that address,
+  so Android showed a placeholder. Added `ArtworkContentProvider` (read-only, not exported, only
+  plain hash names accepted) and made in-app songs carry the same address, using the file's hash
+  when a song has no separate art hash. Checked: the media notification now carries the cover
+  bitmap. (This also gives Android Auto a working address later.)
+- **Playlist thumbnails:** a playlist with no cover of its own shows a **2x2 collage of four
+  different song covers** (Amazon Music / Spotify style), or the first song's cover if it has fewer
+  than four. Shared `presentation/components/PlaylistCover.kt`, used on Home, the Playlists list and
+  the playlist page. Checked with a 4-song playlist.
+- **Home order:** Recently played → **Playlists** → Top this month → Recently added → Rediscover →
+  Albums → Artists (Playlists used to be last). "1 playlists" / "1 albums" plurals fixed.
+- **Cut-off first letter under Home cards** ("3 tracks" showed half a "3", "Samsung" lost its "S"):
+  the song, album and playlist cards rounded the corners of the *whole card*, so the rounded
+  bottom-left corner sliced the last line of text. Only the artwork is rounded now. Playlist cards
+  say "songs".
+
 ## Decisions and ideas checked
 
 ### Telegram music bot as a song source (checked, not adopted)

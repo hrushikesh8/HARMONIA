@@ -130,7 +130,7 @@ fun PlaylistsScreen(
                 items(uiState.playlists, key = { it.id }) { playlist ->
                     PlaylistRow(
                         playlist = playlist,
-                        coverHash = uiState.covers[playlist.id],
+                        coverHashes = uiState.covers[playlist.id].orEmpty(),
                         onClick = { onPlaylistClick(playlist) },
                         onRenameClick = { playlistToRename = playlist },
                         onDeleteClick = { playlistToDelete = playlist }
@@ -207,7 +207,7 @@ private fun NewPlaylistRow(onClick: () -> Unit) {
 @Composable
 private fun PlaylistRow(
     playlist: Playlist,
-    coverHash: String?,
+    coverHashes: List<String>,
     onClick: () -> Unit,
     onRenameClick: () -> Unit,
     onDeleteClick: () -> Unit
@@ -227,13 +227,7 @@ private fun PlaylistRow(
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        HarmoniaArtwork(
-            artworkHash = coverHash,
-            size = 56.dp,
-            cornerRadius = 6.dp,
-            placeholderIcon = HarmoniaIcons.Playlists,
-            contentDescription = null
-        )
+        org.harmonia.player.presentation.components.PlaylistCover(coverHashes = coverHashes, size = 56.dp, cornerRadius = 6.dp)
         Spacer(modifier = Modifier.width(spacing.medium))
         Column(modifier = Modifier.weight(1f)) {
             Text(

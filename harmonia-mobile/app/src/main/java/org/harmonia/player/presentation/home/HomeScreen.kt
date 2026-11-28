@@ -200,6 +200,34 @@ fun HomeScreen(
             }
         }
 
+        // ── 4a. Your playlists, right after Recently played (Amazon Music style)
+        if (uiState.playlists.isNotEmpty()) {
+            item {
+                Box(modifier = Modifier.padding(horizontal = spacing.standard)) {
+                    EditorialSectionHeader(
+                        title = "Playlists",
+                        subtitle = "${uiState.playlists.size} ${if (uiState.playlists.size == 1) "playlist" else "playlists"}",
+                        actionLabel = "View All",
+                        onAction = onNavigateToPlaylists
+                    )
+                }
+                Spacer(modifier = Modifier.height(spacing.small))
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = spacing.standard),
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    items(uiState.playlists, key = { "pl_${it.id}" }) { playlist ->
+                        ArtworkPlaylistCard(
+                            playlist = playlist,
+                            coverHashes = uiState.playlistCovers[playlist.id].orEmpty(),
+                            onClick = { onPlaylistClick(playlist) }
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(28.dp))
+            }
+        }
+
         // ── 4b. Top this month: most played in the last 30 days ──────────
         if (uiState.topThisMonth.isNotEmpty()) {
             item {
@@ -289,7 +317,7 @@ fun HomeScreen(
                 Box(modifier = Modifier.padding(horizontal = spacing.standard)) {
                     EditorialSectionHeader(
                         title = "Albums",
-                        subtitle = "${uiState.albums.size} albums",
+                        subtitle = "${uiState.albums.size} ${if (uiState.albums.size == 1) "album" else "albums"}",
                         actionLabel = "View All",
                         onAction = onViewAllAlbums
                     )
@@ -313,7 +341,7 @@ fun HomeScreen(
                 Box(modifier = Modifier.padding(horizontal = spacing.standard)) {
                     EditorialSectionHeader(
                         title = "Artists",
-                        subtitle = "${uiState.artists.size} artists",
+                        subtitle = "${uiState.artists.size} ${if (uiState.artists.size == 1) "artist" else "artists"}",
                         actionLabel = "View All",
                         onAction = onViewAllArtists
                     )
@@ -325,30 +353,6 @@ fun HomeScreen(
                 ) {
                     items(uiState.artists.take(15), key = { "artist_${it.id}" }) { artist ->
                         ArtworkArtistCard(artist = artist, onClick = { onArtistClick(artist) })
-                    }
-                }
-                Spacer(modifier = Modifier.height(28.dp))
-            }
-        }
-
-        // ── 8. Playlists Carousel (Curated Collections) ───────────────────
-        if (uiState.playlists.isNotEmpty()) {
-            item {
-                Box(modifier = Modifier.padding(horizontal = spacing.standard)) {
-                    EditorialSectionHeader(
-                        title = "Playlists",
-                        subtitle = "${uiState.playlists.size} playlists",
-                        actionLabel = "View All",
-                        onAction = onNavigateToPlaylists
-                    )
-                }
-                Spacer(modifier = Modifier.height(spacing.small))
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = spacing.standard),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    items(uiState.playlists, key = { "pl_${it.id}" }) { playlist ->
-                        ArtworkPlaylistCard(playlist = playlist, onClick = { onPlaylistClick(playlist) })
                     }
                 }
                 Spacer(modifier = Modifier.height(28.dp))
@@ -853,7 +857,8 @@ private fun ArtworkTrackCard(
     Column(
         modifier = Modifier
             .width(136.dp)
-            .clip(cardShape)
+            // Only the artwork is rounded; clipping the whole card cut into the last line of text.
+            .clip(RoundedCornerShape(4.dp))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .semantics { contentDescription = "Play $displayTitle by $artistSubtitle" }
     ) {
@@ -923,7 +928,8 @@ private fun ArtworkAlbumCard(
     Column(
         modifier = Modifier
             .width(136.dp)
-            .clip(cardShape)
+            // Only the artwork is rounded; clipping the whole card cut into the last line of text.
+            .clip(RoundedCornerShape(4.dp))
             .clickable(onClick = onClick)
             .semantics { contentDescription = "Album ${album.title} by $artistName" }
     ) {
@@ -1015,41 +1021,38 @@ private fun ArtworkArtistCard(
 @Composable
 private fun ArtworkPlaylistCard(
     playlist: Playlist,
+    coverHashes: List<String>,
     onClick: () -> Unit
 ) {
     val colors = HarmoniaThemeTokens.colors
     val spacing = HarmoniaThemeTokens.spacing
-    val cardShape = RoundedCornerShape(14.dp)
+    val songs = "${playlist.trackCount} ${if (playlist.trackCount == 1) "song" else "songs"}"
 
     Column(
         modifier = Modifier
             .width(136.dp)
-            .clip(cardShape)
+            .clip(RoundedCornerShape(4.dp))
             .clickable(onClick = onClick)
-            .semantics { contentDescription = "Playlist ${playlist.name}" }
+            .semantics(mergeDescendants = true) { contentDescription = "Playlist ${playlist.name}, $songs" }
     ) {
-        HarmoniaArtwork(
-            artworkHash = playlist.artworkHash,
-            placeholderIcon = HarmoniaIcons.Playlists,
+        org.harmonia.player.presentation.components.PlaylistCover(
+            coverHashes = coverHashes,
             size = 136.dp,
-            cornerRadius = 14.dp,
-            contentDescription = "${playlist.name} artwork"
+            cornerRadius = 14.dp
         )
         Spacer(modifier = Modifier.height(spacing.small))
         Text(
             text = playlist.name,
-            style = MaterialTheme.typography.bodyMedium.copy(
-                fontWeight = FontWeight.Bold,
-                fontSize = 13.sp
-            ),
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold, fontSize = 13.sp),
             color = colors.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
         Text(
-            text = "${playlist.trackCount} ${if (playlist.trackCount == 1) "track" else "tracks"}",
+            text = songs,
             style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp),
-            color = colors.secondarySignal
+            color = colors.textSecondary,
+            maxLines = 1
         )
     }
 }
