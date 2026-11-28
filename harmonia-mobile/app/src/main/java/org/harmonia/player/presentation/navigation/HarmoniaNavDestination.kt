@@ -69,4 +69,7 @@ sealed interface HarmoniaNavDestination {
 
     @Serializable
     data class DecadeDetail(val decade: Int) : HarmoniaNavDestination
+
+    @Serializable
+    data class YearDetail(val year: Int) : HarmoniaNavDestination
 }

@@ -12,6 +12,16 @@ class BrowseGroupingTest {
         Track(id = id, title = "Song $id", durationSec = 60.0, genre = genre, year = year, albumId = album, albumTitle = album, trackNumber = number)
 
     @Test
+    fun `single years are listed newest first across decades`() {
+        val years = groupByYear(
+            listOf(track("1", year = 1998), track("2", year = 2021), track("3", year = 2021), track("4", year = 2004), track("5")),
+            emptyList()
+        )
+        assertEquals(listOf(2021, 2004, 1998), years.map { it.year })
+        assertEquals(listOf("2", "3"), years.first().tracks.map { it.id })
+    }
+
+    @Test
     fun `multi-genre tags split and numeric ID3 codes become names`() {
         assertEquals(listOf("Rock", "Pop"), genreNames("Rock; Pop"))
         assertEquals(listOf("Jazz", "Blues"), genreNames("Jazz/Blues"))

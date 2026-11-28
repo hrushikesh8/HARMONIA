@@ -141,6 +141,10 @@ fun groupByDecade(tracks: List<Track>, albums: List<Album>): List<DecadeGroup> {
         .sortedByDescending { it.decade }
 }
 
+/** Every year that has songs, newest first (the same years [groupByDecade] puts inside decades). */
+fun groupByYear(tracks: List<Track>, albums: List<Album>): List<YearGroup> =
+    groupByDecade(tracks, albums).flatMap { it.years }
+
 /** "12 songs · 3 albums" */
 fun genreSubtitle(group: GenreGroup): String {
     val songs = if (group.tracks.size == 1) "1 song" else "${group.tracks.size} songs"

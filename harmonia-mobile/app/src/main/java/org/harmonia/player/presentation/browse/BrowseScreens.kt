@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -291,10 +293,12 @@ private fun SectionTitle(text: String) {
 fun YearsScreen(
     libraryViewModel: LibraryViewModel,
     onBack: () -> Unit,
-    onDecadeClick: (Int) -> Unit
+    onDecadeClick: (Int) -> Unit,
+    onYearClick: (Int) -> Unit
 ) {
     val uiState by libraryViewModel.uiState.collectAsState()
     val decades = remember(uiState.tracks, uiState.albums) { groupByDecade(uiState.tracks, uiState.albums) }
+    val years = remember(decades) { decades.flatMap { it.years } }
     val undated = uiState.tracks.size - decades.sumOf { it.trackCount }
     val colors = HarmoniaThemeTokens.colors
     val spacing = HarmoniaThemeTokens.spacing
@@ -310,13 +314,18 @@ fun YearsScreen(
         contentPadding = PaddingValues(bottom = BottomInset)
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
-            BrowseTopBar(title = "Years", subtitle = if (decades.isEmpty()) null else "By decade", onBack = onBack)
+            BrowseTopBar(title = "Years", subtitle = null, onBack = onBack)
         }
         if (decades.isEmpty()) {
             item(span = { GridItemSpan(maxLineSpan) }) { BrowseEmpty("None of your songs have a year in their tags yet.") }
         } else {
-            items(decades, key = { it.decade }) { decade ->
+            item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle("Decades") }
+            items(decades, key = { "decade_${it.decade}" }) { decade ->
                 DecadeTile(decade = decade, onClick = { onDecadeClick(decade.decade) })
+            }
+            item(span = { GridItemSpan(maxLineSpan) }) { SectionTitle("Years") }
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                YearChips(years = years, onYearClick = onYearClick)
             }
             if (undated > 0) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
@@ -367,6 +376,85 @@ private fun DecadeTile(decade: DecadeGroup, onClick: () -> Unit) {
     }
 }
 
+/**
+ * Every year as a tappable pill, newest first, wrapping onto as many lines as needed. Pills rather
+ * than big tiles: a library can span dozens of years, and tiles would push them far down the page.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun YearChips(years: List<YearGroup>, onYearClick: (Int) -> Unit) {
+    val colors = HarmoniaThemeTokens.colors
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        years.forEach { year ->
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(colors.surfaceContainer)
+                    .clickable { onYearClick(year.year) }
+                    .semantics(mergeDescendants = true) {
+                        role = Role.Button
+                        contentDescription = "${year.year}, ${songCount(year.tracks.size)}"
+                    }
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+            ) {
+                Text(text = year.year.toString(), style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(text = year.tracks.size.toString(), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+            }
+        }
+    }
+}
+
+/** One year's songs, with Play and Shuffle. */
+@Composable
+fun YearScreen(
+    year: Int,
+    libraryViewModel: LibraryViewModel,
+    onBack: () -> Unit,
+    onPlay: (List<Track>, Int) -> Unit,
+    onShuffle: (List<Track>) -> Unit,
+    onTrackMenu: ((Track) -> Unit)?,
+    onPlayNext: ((Track) -> Unit)? = null
+) {
+    val uiState by libraryViewModel.uiState.collectAsState()
+    val tracks = remember(uiState.tracks, uiState.albums, year) {
+        groupByYear(uiState.tracks, uiState.albums).firstOrNull { it.year == year }?.tracks.orEmpty()
+    }
+    val colors = HarmoniaThemeTokens.colors
+    val spacing = HarmoniaThemeTokens.spacing
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(colors.backgroundRoot)
+            .padding(horizontal = spacing.standard),
+        contentPadding = PaddingValues(bottom = BottomInset)
+    ) {
+        item { BrowseTopBar(title = year.toString(), subtitle = if (tracks.isEmpty()) null else songCount(tracks.size), onBack = onBack) }
+        if (tracks.isEmpty()) {
+            item { BrowseEmpty("No songs from $year right now.") }
+            return@LazyColumn
+        }
+        item {
+            PlayShuffleRow(tracks, what = "songs from $year", onPlay = { onPlay(tracks, 0) }, onShuffle = { onShuffle(tracks) })
+        }
+        itemsIndexed(tracks, key = { _, track -> track.id }) { index, track ->
+            SongSwipeActions(onPlayNext = onPlayNext?.let { action -> { action(track) } }) {
+                SongListRow(
+                    track = track,
+                    onClick = { onPlay(tracks, index) },
+                    onMenuClick = onTrackMenu?.let { menu -> { menu(track) } }
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun DecadeScreen(
     decade: Int,
@@ -375,7 +463,8 @@ fun DecadeScreen(
     onPlay: (List<Track>, Int) -> Unit,
     onShuffle: (List<Track>) -> Unit,
     onTrackMenu: ((Track) -> Unit)?,
-    onPlayNext: ((Track) -> Unit)? = null
+    onPlayNext: ((Track) -> Unit)? = null,
+    onYearClick: ((Int) -> Unit)? = null
 ) {
     val uiState by libraryViewModel.uiState.collectAsState()
     val group = remember(uiState.tracks, uiState.albums, decade) {
@@ -402,7 +491,16 @@ fun DecadeScreen(
         }
         group.years.forEach { yearGroup ->
             item(key = "year_${yearGroup.year}") {
-                Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.padding(top = spacing.large, bottom = spacing.small)) {
+                // Tapping a year heading opens just that year.
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = spacing.large - 6.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .then(if (onYearClick != null) Modifier.clickable { onYearClick(yearGroup.year) } else Modifier)
+                        .padding(vertical = 6.dp)
+                ) {
                     Text(
                         text = yearGroup.year.toString(),
                         style = MaterialTheme.typography.titleLarge,
@@ -411,6 +509,15 @@ fun DecadeScreen(
                     )
                     Spacer(modifier = Modifier.width(spacing.small))
                     Text(text = songCount(yearGroup.tracks.size), style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                    if (onYearClick != null) {
+                        Spacer(modifier = Modifier.weight(1f))
+                        Icon(
+                            imageVector = HarmoniaIcons.ChevronRight,
+                            contentDescription = "Open ${yearGroup.year}",
+                            tint = colors.textSecondary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
             items(yearGroup.tracks, key = { "y${yearGroup.year}_${it.id}" }) { track ->

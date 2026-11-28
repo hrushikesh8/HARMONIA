@@ -201,6 +201,8 @@ abstract class HarmoniaDatabase : RoomDatabase() {
                     override fun onOpen(db: SupportSQLiteDatabase) {
                         super.onOpen(db)
                         seedDefaultStorageSources(db)
+                        // Never block opening the library over a cosmetic clean-up.
+                        try { TagTextRepair.repair(db) } catch (_: Exception) {}
                     }
 
                     private fun seedDefaultStorageSources(db: SupportSQLiteDatabase) {

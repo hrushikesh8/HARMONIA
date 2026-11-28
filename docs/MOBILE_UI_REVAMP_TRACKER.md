@@ -546,6 +546,27 @@ Build order chosen by Sagar: **4.1 → 4.4 → 4.5 → 4.2 → 4.3**, then the r
   bottom-left corner sliced the last line of text. Only the artwork is rounded now. Playlist cards
   say "songs".
 
+### Phone-test feedback, round 3
+- **Leftover HTML codes in tags** (an artist showed as "Sai Abhyankkar&#8236;"): some files carry
+  web text pasted into their tags. `MetadataNormalizer.cleanTagText` now turns HTML codes back into
+  characters (`&amp;` → `&`, `&#39;` → `'`) and drops invisible text-direction marks (U+200E/F,
+  U+202A–E, U+2066–9, U+061C, BOM, zero-width space). Zero-width joiner/non-joiner are kept on
+  purpose: Indic scripts (Tamil, Malayalam, Hindi) and emoji need them. Plain "R&B" / "AT&T" stay
+  as they are.
+  Songs already in the library are fixed by `data/local/TagTextRepair.kt`, which runs when the
+  database opens (a rescan wouldn't help: it skips files that haven't changed). It only touches
+  rows that still contain "&" or a direction mark, and if a cleaned artist name matches an existing
+  artist, the two are merged (songs and albums move over, duplicate albums merge keeping the cover).
+  No schema change, so no migration. Device test: `TagTextRepairTest`.
+- **Single years, not just decades:** the Years page now has a **Decades** section and a **Years**
+  section (a pill per year with its song count, newest first). Tapping a year, or a year heading
+  inside a decade page (now with a ›), opens a page with just that year's songs, Play and Shuffle.
+  New route `YearDetail(year)`.
+- **Search tab reopened the last page** (open Playlists from Search, go Home, tap Search → still on
+  Playlists). Home and Library still come back where you left them (Apple Music behaviour), but
+  Search now always opens on the Search page itself: `NavigationTab.keepsPlace` is false for Search,
+  so its pages aren't saved when you leave and aren't restored when you come back.
+
 ## Decisions and ideas checked
 
 ### Telegram music bot as a song source (checked, not adopted)

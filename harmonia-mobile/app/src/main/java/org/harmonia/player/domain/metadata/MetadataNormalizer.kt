@@ -30,7 +30,7 @@ object MetadataNormalizer {
      */
     fun normalizeText(raw: String?, maxLength: Int = DEFAULT_MAX_TEXT_LENGTH): String? {
         if (raw == null) return null
-        val trimmed = raw.trim()
+        val trimmed = cleanTagText(raw).trim()
         if (trimmed.isEmpty()) return null
         val normalized = Normalizer.normalize(trimmed, Normalizer.Form.NFC)
         return if (normalized.length > maxLength) {
@@ -38,6 +38,39 @@ object MetadataNormalizer {
         } else {
             normalized
         }
+    }
+
+    private val NUMERIC_ENTITY = Regex("""&#(?:[xX]([0-9a-fA-F]{1,6})|([0-9]{1,7}));""")
+    private val NAMED_ENTITIES = mapOf(
+        "&amp;" to "&", "&quot;" to "\"", "&apos;" to "'", "&lt;" to "<", "&gt;" to ">", "&nbsp;" to " "
+    )
+
+    /**
+     * Invisible text-direction marks that tag editors and websites leave behind (U+200E/F, U+202A–E,
+     * U+2066–9, U+061C), plus the byte-order mark and zero-width space. Zero-width joiner and
+     * non-joiner (U+200C/D) are kept: Indic scripts and emoji need them.
+     */
+    private fun isStrayFormatChar(c: Char): Boolean =
+        c == '​' || c == '‎' || c == '‏' || c == '؜' || c == '﻿' ||
+            c in '‪'..'‮' || c in '⁦'..'⁩'
+
+    /**
+     * Removes web/formatting leftovers from a tag value: HTML codes written out as text
+     * ("Sai Abhyankkar&#8236;", "Tom &amp; Jerry") are turned back into characters, and invisible
+     * direction marks are dropped. Everything else is kept exactly as written.
+     */
+    fun cleanTagText(raw: String): String {
+        if (raw.none { it == '&' || isStrayFormatChar(it) }) return raw
+        var text = raw
+        if ('&' in text) {
+            text = NUMERIC_ENTITY.replace(text) { match ->
+                val code = match.groupValues[1].takeIf { it.isNotEmpty() }?.toIntOrNull(16)
+                    ?: match.groupValues[2].toIntOrNull()
+                if (code == null || code == 0 || code > 0x10FFFF || code in 0xD800..0xDFFF) "" else String(Character.toChars(code))
+            }
+            NAMED_ENTITIES.forEach { (entity, char) -> text = text.replace(entity, char, ignoreCase = true) }
+        }
+        return text.filterNot(::isStrayFormatChar)
     }
 
     /**

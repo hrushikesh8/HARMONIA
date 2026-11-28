@@ -138,7 +138,10 @@ enum class NavigationTab(
 ) {
     HOME("Home", HarmoniaIcons.Home, HarmoniaNavDestination.HomeTab, HarmoniaNavDestination.Home),
     SEARCH("Search", HarmoniaIcons.Search, HarmoniaNavDestination.SearchTab, HarmoniaNavDestination.Search),
-    LIBRARY("Library", HarmoniaIcons.Library, HarmoniaNavDestination.LibraryTab, HarmoniaNavDestination.Library)
+    LIBRARY("Library", HarmoniaIcons.Library, HarmoniaNavDestination.LibraryTab, HarmoniaNavDestination.Library);
+
+    /** Whether switching back to this tab returns to the page you left it on. */
+    val keepsPlace: Boolean get() = this != SEARCH
 }
 
 /** The tab a back stack belongs to: the newest entry that sits inside one of the tab graphs. */
@@ -200,10 +203,12 @@ fun MainAppContainer(
             navController.popBackStack(tab.destination, inclusive = false)
             return
         }
+        // Home and Library come back where you left them. Search always opens on the Search page
+        // itself (search box + Browse), never on whatever was opened from it last time.
         navController.navigate(tab.graph) {
-            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+            popUpTo(navController.graph.findStartDestination().id) { saveState = selectedTab.keepsPlace }
             launchSingleTop = true
-            restoreState = true
+            restoreState = tab.keepsPlace
         }
     }
 
@@ -452,12 +457,25 @@ fun MainAppContainer(
                     org.harmonia.player.presentation.browse.YearsScreen(
                         libraryViewModel = libraryViewModel,
                         onBack = { navController.popBackStack() },
-                        onDecadeClick = { decade -> navController.navigate(HarmoniaNavDestination.DecadeDetail(decade)) }
+                        onDecadeClick = { decade -> navController.navigate(HarmoniaNavDestination.DecadeDetail(decade)) },
+                        onYearClick = { year -> navController.navigate(HarmoniaNavDestination.YearDetail(year)) }
                     )
                 }
                 composable<HarmoniaNavDestination.DecadeDetail> { entry ->
                     org.harmonia.player.presentation.browse.DecadeScreen(
                         decade = entry.toRoute<HarmoniaNavDestination.DecadeDetail>().decade,
+                        libraryViewModel = libraryViewModel,
+                        onBack = { navController.popBackStack() },
+                        onPlay = playTracks,
+                        onShuffle = shuffleTracks,
+                        onTrackMenu = onTrackMenu,
+                        onPlayNext = playNextBySwipe,
+                        onYearClick = { year -> navController.navigate(HarmoniaNavDestination.YearDetail(year)) }
+                    )
+                }
+                composable<HarmoniaNavDestination.YearDetail> { entry ->
+                    org.harmonia.player.presentation.browse.YearScreen(
+                        year = entry.toRoute<HarmoniaNavDestination.YearDetail>().year,
                         libraryViewModel = libraryViewModel,
                         onBack = { navController.popBackStack() },
                         onPlay = playTracks,
